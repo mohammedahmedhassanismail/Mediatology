@@ -1,0 +1,449 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MEDIATOLOGY HQ — 3D Photorealistic Panorama & Portals</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Exo+2:wght@500;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --charcoal:#0D0D0F; --graphite:#1A1A1D; --gold:#D4AF37; --gold-rich:#F2C94C; --red:#E50914; --human:#2E86FF; }
+  * { box-sizing:border-box; user-select:none; -webkit-user-select:none; touch-action:none; }
+  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--charcoal); font-family:'Cairo','Exo 2',sans-serif; color:#fff; }
+  #canvas-container { position:fixed; inset:0; z-index:1; cursor:grab; }
+  #canvas-container:active { cursor:grabbing; }
+
+
+  /* Start Screen */
+  #start-screen {
+    position:fixed; inset:0; z-index:100;
+    background:linear-gradient(to top, #0D0D0F 15%, rgba(13,13,15,0.65)), url('assets/exterior_hq.jpg') center/cover no-repeat;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center;
+  }
+  .brand-logo { width:104px; height:104px; border-radius:50%; object-fit:cover; border:2px solid var(--gold); box-shadow:0 0 32px rgba(212,175,55,0.45); margin-bottom:12px; background:#0D0D0F; }
+  #start-screen h1 { margin:0; font-family:'Poppins',sans-serif; letter-spacing:3px; color:var(--gold-rich); font-size:clamp(22px,5vw,34px); text-shadow:0 4px 18px #000; }
+  #start-screen p.tagline { margin:4px 0 20px; font-family:'Exo 2',sans-serif; letter-spacing:2px; font-size:12px; color:#ddd; }
+  #enter-btn {
+    padding:13px 38px; border-radius:12px; border:0; cursor:pointer;
+    background:linear-gradient(135deg, var(--gold-rich), var(--gold)); color:#0D0D0F; font-weight:800; font-size:15px;
+    box-shadow:0 10px 28px rgba(212,175,55,0.4);
+  }
+
+
+  /* Transition Veil */
+  #transition-veil {
+    position:fixed; inset:0; z-index:80; background:#000; opacity:0; pointer-events:none;
+    transition:opacity 0.35s ease;
+  }
+
+
+  /* HUD */
+  #hud { position:fixed; inset:0; z-index:20; pointer-events:none; display:none; }
+  .hud-box { background:rgba(13,13,15,0.78); border:1px solid rgba(212,175,55,0.42); backdrop-filter:blur(8px); border-radius:12px; }
+
+
+  #hud-top {
+    position:absolute; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+  }
+  #room-header { padding:9px 14px; border-right:3px solid var(--red); pointer-events:auto; max-width:65%; }
+  #room-floor { font-family:'Exo 2',sans-serif; font-size:10px; color:var(--gold); letter-spacing:1.4px; }
+  #room-title { font-size:15px; font-weight:800; color:#fff; margin-top:2px; }
+
+
+  #top-actions { display:flex; gap:7px; pointer-events:auto; flex-wrap:wrap; justify-content:flex-end; }
+  .hud-btn {
+    padding:8px 12px; border-radius:10px; border:1px solid rgba(212,175,55,0.5);
+    background:rgba(13,13,15,0.84); color:var(--gold-rich); font-weight:700; font-size:11.5px; cursor:pointer;
+  }
+  .hud-btn.active { background:var(--gold); color:#0D0D0F; }
+  .hud-btn.red { border-color:var(--red); color:#ff9696; }
+
+
+  /* 3D Projected Portal Labels */
+  #portals-layer { position:fixed; inset:0; z-index:15; pointer-events:none; overflow:hidden; }
+  .portal-pin {
+    position:absolute; transform:translate(-50%, -50%); pointer-events:auto; cursor:pointer;
+    display:flex; align-items:center; gap:7px; padding:7px 13px; border-radius:99px;
+    background:rgba(13,13,15,0.86); border:1.5px solid var(--gold); color:var(--gold-rich);
+    font-size:12px; font-weight:700; white-space:nowrap;
+    box-shadow:0 0 20px rgba(212,175,55,0.45); transition:transform 0.18s, background 0.18s;
+  }
+  .portal-pin:hover, .portal-pin:active { transform:translate(-50%, -50%) scale(1.08); background:var(--gold); color:#0D0D0F; }
+  .portal-dot { width:9px; height:9px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red); animation:pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:0.6} }
+
+
+  /* Bottom Room Dock */
+  #bottom-dock {
+    position:absolute; bottom:24px; left:12px; right:12px; display:flex; flex-direction:column; gap:8px; align-items:center;
+  }
+  #room-strip {
+    display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:6px 8px; pointer-events:auto;
+    scrollbar-width:none;
+  }
+  #room-strip::-webkit-scrollbar { display:none; }
+  .strip-btn {
+    padding:6px 11px; border-radius:9px; border:1px solid rgba(255,255,255,0.16);
+    background:rgba(13,13,15,0.82); color:#ccc; font-size:11px; font-weight:700; white-space:nowrap; cursor:pointer;
+  }
+  .strip-btn.active { border-color:var(--gold); background:rgba(212,175,55,0.22); color:var(--gold-rich); }
+
+
+  /* Info Drawer */
+  #info-card {
+    position:fixed; bottom:86px; right:14px; z-index:30; width:min(340px, calc(100% - 28px));
+    padding:14px 16px; display:none; pointer-events:auto;
+  }
+  #info-card h4 { margin:0 0 6px; color:var(--gold-rich); font-size:14px; }
+  #info-card p { margin:0 0 10px; font-size:12px; color:#ccc; line-height:1.65; }
+  .chip-row { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { font-family:'Exo 2',sans-serif; font-size:10px; padding:3px 8px; border-radius:6px; background:rgba(212,175,55,0.14); border:1px solid rgba(212,175,55,0.35); color:var(--gold-rich); }
+
+
+  .ip-footer { position:fixed; bottom:4px; left:50%; transform:translateX(-50%); z-index:40; font-size:9.5px; color:rgba(255,255,255,0.55); white-space:nowrap; pointer-events:none; text-shadow:0 1px 4px #000; }
+</style>
+</head>
+<body>
+
+
+<div id="canvas-container"></div>
+<div id="portals-layer"></div>
+<div id="transition-veil"></div>
+
+
+<!-- Start Screen -->
+<div id="start-screen">
+  <img class="brand-logo" src="assets/logo_main.png" alt="MEDIATOLOGY" onerror="this.style.display='none'">
+  <h1>MEDIATOLOGY HQ</h1>
+  <p class="tagline">THE SCIENCE OF NEXT-GEN MEDIA · 3D PANORAMA &amp; PORTALS</p>
+  <button id="enter-btn">دخول المقر — EXPLORE 3D</button>
+  <p style="font-size:11px;color:#ccc;margin-top:14px;">اسحب بإصبعك أو بالماوس للالتفاف 360° • اضغط على البوابات للتنقل بين الغرف</p>
+</div>
+
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hud-top">
+    <div id="room-header" class="hud-box">
+      <div id="room-floor">GROUND FLOOR · 0F</div>
+      <div id="room-title">الاستقبال — RECEPTION</div>
+    </div>
+    <div id="top-actions">
+      <button class="hud-btn" id="btn-day" style="display:none;">☀ نهاري / ليلي</button>
+      <button class="hud-btn" id="btn-auto">↻ دوران تلقائي</button>
+      <button class="hud-btn red" id="btn-info">ℹ تفاصيل القسم</button>
+    </div>
+  </div>
+
+
+  <div id="info-card" class="hud-box">
+    <h4 id="info-title">تفاصيل الغرفة</h4>
+    <p id="info-desc"></p>
+    <div class="chip-row" id="info-chips"></div>
+  </div>
+
+
+  <div id="bottom-dock">
+    <div id="room-strip" class="hud-box"></div>
+  </div>
+</div>
+
+
+<div class="ip-footer">المحتوى الأصلي والملكية الفكرية محفوظة لـ MEDIATOLOGY | Founder | Mohammed Ismail Dego</div>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  // --- Rooms Database (Mapped to YOUR exact photorealistic renders) ---
+  const ROOMS = [
+    {
+      id: 'reception', short: 'الاستقبال', floor: 'GROUND FLOOR · 0F',
+      title: 'استقبال MEDIATOLOGY — RECEPTION',
+      img: 'assets/reception_night.jpg', imgDay: 'assets/reception_day.jpg',
+      mode: 'curved',
+      desc: 'المدخل الرئيسي الفاخر بفصل تام لحركة العملاء عن مسار الإنتاج. يدعم التبديل الفوري بين الإضاءة الليلية والنهارية الطبيعية.',
+      chips: ['HUM-48291 Reception', 'Client Flow', 'Night / Day Mode'],
+      portals: [
+        { target: 'studios_map', label: 'الصعود للاستوديوهات (1F) ↑', yaw: 0.45, pitch: -0.05 },
+        { target: 'original_series', label: 'الطابق الثاني Original Series ↑', yaw: -0.5, pitch: 0.02 }
+      ]
+    },
+    {
+      id: 'studios_map', short: 'مخطط Studios', floor: 'FIRST FLOOR · 1F OVERVIEW',
+      title: 'مخطط طابق الاستوديوهات (10 أقسام)',
+      img: 'assets/studios_map.jpg', mode: 'curved',
+      desc: 'توزيع الأقسام العشرة داخل MEDIATOLOGY STUDIOS مع مسارات التسليم المباشرة من قسم 01 حتى بوابة QC في قسم 10.',
+      chips: ['10 Departments', 'Wing A & B', 'Delivery Paths'],
+      portals: [
+        { target: 'dept01', label: 'دخول DEPT 01 إدارة الإنتاج', yaw: -0.55, pitch: 0.08 },
+        { target: 'dept02', label: 'دخول DEPT 02 التطوير الإبداعي', yaw: -0.45, pitch: -0.15 },
+        { target: 'qc_room', label: 'دخول DEPT 10 غرفة QC', yaw: 0.55, pitch: 0.1 },
+        { target: 'reception', label: 'العودة للاستقبال (0F)', yaw: 0.0, pitch: -0.2 }
+      ]
+    },
+    {
+      id: 'dept01', short: '01 الإنتاج', floor: 'FIRST FLOOR · DEPT 01',
+      title: 'DEPT 01 — إدارة الإنتاج (Production Management)',
+      img: 'assets/dept01_pov.webp', mode: 'curved',
+      desc: 'المركز التشغيلي لجدولة الإنتاج اليومي (Production Schedule) وتوزيع المهام (Team Assignments) بين البشر ووكلاء الذكاء.',
+      chips: ['Production Schedule', 'Team Assignments', 'AI CEO Oversight'],
+      portals: [
+        { target: 'dept02', label: 'التالي: DEPT 02 التطوير الإبداعي ←', yaw: 0.4, pitch: -0.05 },
+        { target: 'studios_map', label: 'العودة لمخطط الطابق', yaw: -0.5, pitch: -0.1 }
+      ]
+    },
+    {
+      id: 'dept02', short: '02 الإبداعي', floor: 'FIRST FLOOR · DEPT 02',
+      title: 'DEPT 02 — التطوير الإبداعي (Creative Development)',
+      img: 'assets/dept02_pov.webp', mode: 'curved',
+      desc: 'غرفة تطوير الأفكار والمفاهيم البصرية (Key Visuals) ولوحات Mood Boards ودليل الألوان والخطوط الرسمية.',
+      chips: ['Key Visuals', 'Mood Boards', 'AION-07 Agent'],
+      portals: [
+        { target: 'mocap_studio', label: 'التالي: استوديو التصوير وRED Gear ←', yaw: 0.45, pitch: -0.05 },
+        { target: 'dept01', label: 'السابق: DEPT 01 إدارة الإنتاج', yaw: -0.45, pitch: -0.05 }
+      ]
+    },
+    {
+      id: 'mocap_studio', short: '04/05 التصوير', floor: 'FIRST FLOOR · DEPT 04 & 05',
+      title: 'استوديو التصوير والموكاب (RED Cameras & Green Screen)',
+      img: 'assets/mocap_studio.jpg', mode: 'curved',
+      desc: 'استوديو الإنتاج البصري والسينمائي مجهز بكروما خضراء، كاميرات RED، عدسات سينمائية، وبدلات Mocap.',
+      chips: ['RED Cinema Cameras', 'Green Screen', 'MEDIATOLOGY GEAR'],
+      portals: [
+        { target: 'mocap_360', label: 'دخول قاعة Mocap 360° الدائرية ←', yaw: 0.0, pitch: -0.05 },
+        { target: 'dept07', label: 'الانتقال إلى DEPT 07 VFX', yaw: 0.52, pitch: -0.05 }
+      ]
+    },
+    {
+      id: 'mocap_360', short: 'Mocap 360°', floor: 'FIRST FLOOR · 360° ARENA',
+      title: 'قاعة Mocap 360° — معرض معدات الأقسام',
+      img: 'assets/mocap_360.webp', mode: 'cylinder360',
+      desc: 'قاعة دائرية كاملة بـ 8 محطات معدات و4 بدلات Mocap في المركز تحت حلقة كاميرات التتبع الذهبية.',
+      chips: ['360° Full Rotation', '4x Mocap Suits', '8 Gear Stations'],
+      portals: [
+        { target: 'dept07', label: 'دخول DEPT 07 VFX & Motion ←', yaw: 0.35, pitch: -0.06 },
+        { target: 'post_prod', label: 'دخول ما بعد الإنتاج (08/09)', yaw: 1.0, pitch: -0.06 },
+        { target: 'qc_room', label: 'دخول غرفة QC (10)', yaw: -0.9, pitch: -0.06 }
+      ]
+    },
+    {
+      id: 'dept07', short: '07 VFX', floor: 'FIRST FLOOR · DEPT 07',
+      title: 'DEPT 07 — المؤثرات والموشن (VFX & Motion Graphics)',
+      img: 'assets/dept07_vfx.webp', mode: 'curved',
+      desc: 'محطات Houdini 20.5 بمحاكاة 2.5M Particles، مكتبة الأصول Asset Library، ووحدات تخزين SSD FX CACHE.',
+      chips: ['Houdini 20.5', '2.5M Particles', 'AION-VFX Agent'],
+      portals: [
+        { target: 'post_prod', label: 'التالي: المونتاج والألوان والصوت (08/09) ←', yaw: 0.5, pitch: -0.05 },
+        { target: 'mocap_360', label: 'العودة لقاعة Mocap 360°', yaw: -0.5, pitch: -0.05 }
+      ]
+    },
+    {
+      id: 'post_prod', short: '08/09 المونتاج', floor: 'FIRST FLOOR · DEPT 08 & 09',
+      title: 'غرفة ما بعد الإنتاج — المونتاج والألوان والصوت',
+      img: 'assets/post_prod.jpg', mode: 'curved',
+      desc: 'محطات DaVinci Resolve لتصحيح الألوان، وكونسول المكساج الصوتي، وشاشات متابعة Render Queue.',
+      chips: ['DaVinci Resolve', 'Audio Mixing Console', 'Render Queue'],
+      portals: [
+        { target: 'qc_room', label: 'التالي: بوابة الجودة QC & Delivery (10) ←', yaw: 0.55, pitch: -0.02 },
+        { target: 'dept07', label: 'السابق: DEPT 07 VFX', yaw: -0.5, pitch: -0.05 }
+      ]
+    },
+    {
+      id: 'qc_room', short: '10 QC', floor: 'FIRST FLOOR · DEPT 10 FINAL GATE',
+      title: 'DEPT 10 — غرفة مراجعة الجودة والتسليم (QC Gate)',
+      img: 'assets/qc_room.jpg', mode: 'curved',
+      desc: 'محطات QC STATION 01-10 بشاشات Waveform و-23 LUFS. الاعتماد النهائي (Completed) محصور بالبشر عبر MFA aal2 فقط.',
+      chips: ['Waveform & Rec.709', '-23 LUFS PASS', 'Human MFA aal2 Only'],
+      portals: [
+        { target: 'original_series', label: 'الصعود إلى Original Series (2F) ↑', yaw: 0.0, pitch: 0.1 },
+        { target: 'reception', label: 'العودة للاستقبال (0F)', yaw: -0.55, pitch: -0.08 }
+      ]
+    },
+    {
+      id: 'original_series', short: '2F السلاسل', floor: 'SECOND FLOOR · 2F',
+      title: 'الطابق الثاني — ORIGINAL SERIES (Writers Room & Pitch)',
+      img: 'assets/original_series.jpg', mode: 'curved',
+      desc: 'غرفة الكتابة وتطوير السلاسل الأصلية (Chrono Vault / Neural Heist / Quantum Archive) ومسرح العروض.',
+      chips: ['Writers Room', 'Project Pitch Theater', 'IP Vault'],
+      portals: [
+        { target: 'reception', label: 'النزول للاستقبال (0F) ↓', yaw: 0.0, pitch: -0.12 },
+        { target: 'studios_map', label: 'النزول للاستوديوهات (1F) ↓', yaw: -0.5, pitch: -0.05 }
+      ]
+    }
+  ];
+
+
+  // --- Three.js Setup ---
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+
+  const texLoader = new THREE.TextureLoader();
+  let roomMesh = null;
+  let currentRoom = ROOMS[0];
+  let isDaylight = false;
+  let autoRotate = false;
+  let yaw = 0, pitch = 0, targetFov = 62;
+  let activePortals = [];
+
+
+  // Build Curved/360° Room Mesh
+  function loadRoom(roomId) {
+    const room = ROOMS.find(r => r.id === roomId) || ROOMS[0];
+    const veil = document.getElementById('transition-veil');
+    veil.style.opacity = '1';
+    targetFov = 42; // Cinematic Zoom-In
+
+
+    setTimeout(() => {
+      currentRoom = room;
+      if (roomMesh) { scene.remove(roomMesh); roomMesh.geometry.dispose(); roomMesh.material.dispose(); }
+
+
+      const isFull360 = room.mode === 'cylinder360';
+      const arc = isFull360 ? Math.PI * 1.45 : Math.PI * 0.88;
+      const geo = new THREE.CylinderGeometry(12, 12, 11.5, 64, 1, true, Math.PI - arc / 2, arc);
+      geo.scale(-1, 1, 1); // Flip inward so texture wraps cleanly inside
+
+
+      const imgUrl = (room.id === 'reception' && isDaylight && room.imgDay) ? room.imgDay : room.img;
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      texLoader.load(imgUrl, tex => {
+        tex.encoding = THREE.sRGBEncoding;
+        tex.minFilter = THREE.LinearFilter;
+        mat.map = tex; mat.needsUpdate = true;
+      }, undefined, () => { mat.color.setHex(0x1A1A1D); });
+
+
+      roomMesh = new THREE.Mesh(geo, mat);
+      scene.add(roomMesh);
+
+
+      // Reset view & UI
+      yaw = 0; pitch = 0; targetFov = 62;
+      document.getElementById('room-floor').textContent = room.floor;
+      document.getElementById('room-title').textContent = room.title;
+      document.getElementById('info-title').textContent = room.title;
+      document.getElementById('info-desc').textContent = room.desc;
+      document.getElementById('info-chips').innerHTML = room.chips.map(c => `<span class="chip">${c}</span>`).join('');
+      document.getElementById('btn-day').style.display = room.imgDay ? 'inline-block' : 'none';
+
+
+      // Update Strip Active State
+      document.querySelectorAll('.strip-btn').forEach(b => b.classList.toggle('active', b.dataset.id === room.id));
+
+
+      // Create 3D Portals
+      const pLayer = document.getElementById('portals-layer');
+      pLayer.innerHTML = '';
+      activePortals = room.portals.map(p => {
+        const el = document.createElement('div');
+        el.className = 'portal-pin';
+        el.innerHTML = `<span class="portal-dot"></span><span>${p.label}</span>`;
+        el.onclick = () => loadRoom(p.target);
+        pLayer.appendChild(el);
+        // Convert yaw/pitch to 3D position on cylinder surface
+        const r = 10.5;
+        const pos = new THREE.Vector3(Math.sin(p.yaw) * r, p.pitch * 8, -Math.cos(p.yaw) * r);
+        return { el, pos };
+      });
+
+
+      setTimeout(() => { veil.style.opacity = '0'; }, 120);
+    }, 320);
+  }
+
+
+  // Build Bottom Room Navigation Strip
+  const strip = document.getElementById('room-strip');
+  ROOMS.forEach(r => {
+    const b = document.createElement('button');
+    b.className = 'strip-btn'; b.dataset.id = r.id; b.textContent = r.short;
+    b.onclick = () => loadRoom(r.id);
+    strip.appendChild(b);
+  });
+
+
+  // --- Smooth Touch & Mouse Drag Look ---
+  let dragging = false, lastX = 0, lastY = 0;
+  const dom = renderer.domElement;
+  dom.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; autoRotate = false; document.getElementById('btn-auto').classList.remove('active'); });
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const limitYaw = currentRoom.mode === 'cylinder360' ? 1.55 : 0.78;
+    yaw = Math.max(-limitYaw, Math.min(limitYaw, yaw - (e.clientX - lastX) * 0.0038));
+    pitch = Math.max(-0.22, Math.min(0.22, pitch + (e.clientY - lastY) * 0.0025));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+
+  // UI Controls
+  document.getElementById('enter-btn').onclick = () => {
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('hud').style.display = 'block';
+    loadRoom('reception');
+  };
+  document.getElementById('btn-day').onclick = () => {
+    isDaylight = !isDaylight;
+    loadRoom('reception');
+  };
+  document.getElementById('btn-auto').onclick = e => {
+    autoRotate = !autoRotate;
+    e.target.classList.toggle('active', autoRotate);
+  };
+  document.getElementById('btn-info').onclick = () => {
+    const card = document.getElementById('info-card');
+    card.style.display = card.style.display === 'block' ? 'none' : 'block';
+  };
+
+
+  // --- Render Loop ---
+  let autoDir = 1;
+  function animate() {
+    requestAnimationFrame(animate);
+    if (autoRotate) {
+      const limitYaw = currentRoom.mode === 'cylinder360' ? 1.45 : 0.68;
+      yaw += 0.003 * autoDir;
+      if (Math.abs(yaw) > limitYaw) autoDir *= -1;
+    }
+
+
+    camera.fov += (targetFov - camera.fov) * 0.1;
+    camera.updateProjectionMatrix();
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = -yaw;
+    camera.rotation.x = pitch;
+
+
+    // Project 3D Portals to Screen Coordinates
+    activePortals.forEach(p => {
+      const v = p.pos.clone().project(camera);
+      if (v.z > 1) { p.el.style.display = 'none'; return; }
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      p.el.style.display = 'flex';
+      p.el.style.left = x + 'px';
+      p.el.style.top = y + 'px';
+    });
+
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
